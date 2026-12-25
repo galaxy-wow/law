@@ -1,0 +1,9 @@
+{
+  "request_id": "demo-ask-01",
+  "question": "商家说有规定，所有健身卡都不能退，能核对吗？",
+  "region": "CN",
+  "as_of": "2026-12-15",
+  "facts": [],
+  "excerpts": [],
+  "mode": "rules_only"
+}

@@ -1,0 +1,187 @@
+{
+  "synthetic": true,
+  "timezone": "Asia/Shanghai",
+  "reference_day": "2026-12-16",
+  "unit": "CNY minor units",
+  "cases": [
+    {
+      "case_id": "DEMO-A",
+      "title": "健身次卡退费",
+      "initial_receipt_ids": [],
+      "goal": "核实退费条件并向商家要明细"
+    },
+    {
+      "case_id": "DEMO-B",
+      "title": "无关事项的独立付款"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "M01",
+      "case_id": "DEMO-A",
+      "kind": "agreement",
+      "date": "2026-12-12",
+      "text": "会员协议第 2 页，会籍办理后不予退费。特殊情况依附件二《退费细则》办理。",
+      "page": 2,
+      "missing_attachment": "附件二"
+    },
+    {
+      "id": "M02",
+      "case_id": "DEMO-A",
+      "kind": "payment",
+      "date": "2026-12-12",
+      "text": "健身次卡支付成功，金额 3,600.00 元。",
+      "ref": "PAY-DEMO-001",
+      "currency": "CNY",
+      "amount_minor": 360000,
+      "direction": "out"
+    },
+    {
+      "id": "M02B",
+      "case_id": "DEMO-A",
+      "kind": "bank_statement",
+      "date": "2026-12-12",
+      "text": "同笔付款的银行渠道凭证，支付 3,600.00 元。",
+      "ref": "BANK-DEMO-003",
+      "currency": "CNY",
+      "amount_minor": 360000,
+      "direction": "out",
+      "candidate_of": "M02",
+      "user_confirmation_required": true
+    },
+    {
+      "id": "M03",
+      "case_id": "DEMO-A",
+      "kind": "conversation",
+      "date": "2026-12-15",
+      "text": "我想了解如何退卡。客服回复“我们这里办了卡一律不退”。",
+      "source_message_id": "chat-demo-3"
+    },
+    {
+      "id": "U01",
+      "case_id": "DEMO-A",
+      "kind": "recollection",
+      "date": "2026-12-15",
+      "text": "我记得当晚另外提过退款，找不到完整对话了。",
+      "attribution": "user_recollection",
+      "corroborated": false
+    },
+    {
+      "id": "M04",
+      "case_id": "DEMO-A",
+      "kind": "reply",
+      "date": "2026-12-16",
+      "text": "付款截图已经收到了，请再补一下完整的付款记录。",
+      "source_message_id": "chat-demo-4",
+      "author_role": "merchant"
+    },
+    {
+      "id": "M05",
+      "case_id": "DEMO-A",
+      "kind": "income",
+      "date": "2026-12-16",
+      "text": "入账 500.00 元，暂不清楚用途。",
+      "ref": "PAY-DEMO-004",
+      "currency": "CNY",
+      "amount_minor": 50000,
+      "direction": "in",
+      "allocation": "unknown"
+    },
+    {
+      "id": "B01",
+      "case_id": "DEMO-B",
+      "kind": "payment",
+      "date": "2026-12-17",
+      "text": "另一事项的同额付款记录。",
+      "ref": "PAY-DEMO-B01",
+      "currency": "CNY",
+      "amount_minor": 360000,
+      "direction": "out"
+    }
+  ],
+  "sequence": [
+    {
+      "step": "确认建档",
+      "ids": [
+        "M01",
+        "M02",
+        "M03",
+        "U01"
+      ],
+      "expected": {
+        "out_minor": 360000,
+        "refund_status": "unconfirmed"
+      }
+    },
+    {
+      "step": "确认同一交易的第二份凭证",
+      "ids": [
+        "M02B"
+      ],
+      "expected": {
+        "out_minor": 360000,
+        "payment_proofs": 2
+      }
+    },
+    {
+      "step": "用户手动标记已联系",
+      "expected": {
+        "stage": "waiting_reply"
+      }
+    },
+    {
+      "step": "预览并完整确认 M04，随后重复导入",
+      "ids": [
+        "M04",
+        "M04"
+      ],
+      "expected": {
+        "new_unique_tasks": 1,
+        "out_minor": 360000,
+        "receipt_acknowledged": "M02",
+        "refund_status": "unconfirmed"
+      }
+    },
+    {
+      "step": "录入未知用途入账",
+      "ids": [
+        "M05"
+      ],
+      "expected": {
+        "pending_income_minor": 50000,
+        "net_paid_minor": 360000
+      }
+    },
+    {
+      "step": "确认该入账是退款",
+      "ids": [
+        "M05"
+      ],
+      "expected": {
+        "confirmed_refund_minor": 50000,
+        "net_paid_minor": 310000
+      }
+    },
+    {
+      "step": "只在事件 B 导入 B01",
+      "ids": [
+        "B01"
+      ],
+      "expected": {
+        "case_a_net_paid_minor": 310000,
+        "case_b_out_minor": 360000
+      }
+    }
+  ],
+  "independent_tests": [
+    {
+      "step": "用新快照试验 M04 撤销",
+      "expected": "撤销后恢复等待，原支付金额保持不变。"
+    },
+    {
+      "step": "替换文书敏感字段",
+      "canary": "DEMO_PRIVATE_7F2",
+      "expected": "不勾选该字段时，导出文件不可包含该文本。"
+    }
+  ]
+}

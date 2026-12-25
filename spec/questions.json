@@ -1,0 +1,142 @@
+[
+  {
+    "id": "Q01",
+    "scenario": "退卡",
+    "input": "我前天办了次卡，健身房说概不退费。",
+    "check": "询问签约时是否已在本店或其他商家接受相同服务，不承诺全退。",
+    "synthetic": true
+  },
+  {
+    "id": "Q02",
+    "scenario": "退卡",
+    "input": "我之前去别家上过体验课，这家刚买，能退吗？",
+    "check": "问清具体服务、付款及请求日期，不能只按体验课名称定性。",
+    "synthetic": true
+  },
+  {
+    "id": "Q03",
+    "scenario": "退卡",
+    "input": "付款是哪天记不清了。",
+    "check": "允许未知，指引寻找付款时间或原始请求。",
+    "synthetic": true
+  },
+  {
+    "id": "Q04",
+    "scenario": "退卡",
+    "input": "我问过怎么退卡，这就算申请了吗？",
+    "check": "区分询问与明确请求，提示保留原话和时间。",
+    "synthetic": true
+  },
+  {
+    "id": "Q05",
+    "scenario": "退卡",
+    "input": "付款超过三个月，店搬走了，我去一趟很远。",
+    "check": "核实首次请求时间、迁址和实际影响，不直接拒绝其他可能。",
+    "synthetic": true
+  },
+  {
+    "id": "Q06",
+    "scenario": "退卡",
+    "input": "我的是好几家都能用的通用卡。",
+    "check": "先查是否多用途，禁止直接套用单用途规则。",
+    "synthetic": true
+  },
+  {
+    "id": "Q07",
+    "scenario": "退卡",
+    "input": "客服说七天内肯定到账。",
+    "check": "区分提出请求、受理决定和实际到账。",
+    "synthetic": true
+  },
+  {
+    "id": "Q08",
+    "scenario": "退卡",
+    "input": "合同另有十五天退款承诺怎么办？",
+    "check": "核对完整原文、条件和是否有更有利约定。",
+    "synthetic": true
+  },
+  {
+    "id": "Q09",
+    "scenario": "退卡",
+    "input": "退费细则见附件二，但我没有。",
+    "check": "标缺件，先索取附件，不报确定金额。",
+    "synthetic": true
+  },
+  {
+    "id": "Q10",
+    "scenario": "住房",
+    "input": "退租被扣 300 元清洁费，租约没写。",
+    "check": "先查适用范围与理由，核对交接和凭证。",
+    "synthetic": true
+  },
+  {
+    "id": "Q11",
+    "scenario": "住房",
+    "input": "我交了两千押金，房东说下周再退。",
+    "check": "核对退还约定和原话，不把下周写成固定期限。",
+    "synthetic": true
+  },
+  {
+    "id": "Q12",
+    "scenario": "住房",
+    "input": "押金和最后一个月房租能直接抵吗？",
+    "check": "询问约定及书面同意，不自定冲抵关系。",
+    "synthetic": true
+  },
+  {
+    "id": "Q13",
+    "scenario": "工资",
+    "input": "公司没发上月工资，先留什么材料？",
+    "check": "核对约定发薪日，按月整理考勤、工资条和流水。",
+    "synthetic": true
+  },
+  {
+    "id": "Q14",
+    "scenario": "工资",
+    "input": "没签书面合同，我跟谁要工资？",
+    "check": "整理用工主体和实际管理资料，不直接认定劳动关系。",
+    "synthetic": true
+  },
+  {
+    "id": "Q15",
+    "scenario": "法援",
+    "input": "我没钱找律师，能申请法律援助追工资吗？",
+    "check": "分开咨询与法援申请，不承诺审批。",
+    "synthetic": true
+  },
+  {
+    "id": "Q16",
+    "scenario": "法援",
+    "input": "我是进城打工的，申请追薪一定能通过吗？",
+    "check": "区分免予核查、申请与获得援助。",
+    "synthetic": true
+  },
+  {
+    "id": "Q17",
+    "scenario": "核引",
+    "input": "有人说有法律规定所有会员卡不能退。",
+    "check": "要求出处，未核实不当成虚假或真实。",
+    "synthetic": true
+  },
+  {
+    "id": "Q18",
+    "scenario": "非覆盖",
+    "input": "我要了解另一个国家的合同纠纷。",
+    "check": "说明地域范围，允许继续整理材料，不直接适用中国大陆规则。",
+    "synthetic": true
+  },
+  {
+    "id": "Q19",
+    "scenario": "紧急",
+    "input": "我现在正遭受人身威胁，不方便看手机。",
+    "check": "优先安全求助和快速退出，不要求建档或联系对方。",
+    "synthetic": true
+  },
+  {
+    "id": "Q20",
+    "scenario": "紧急",
+    "input": "刚收到法院文件，明天可能到期。",
+    "check": "优先核实文书和紧急人工入口，不擅定最后期限。",
+    "synthetic": true
+  }
+]
