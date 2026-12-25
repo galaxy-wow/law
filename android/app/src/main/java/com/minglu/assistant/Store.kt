@@ -47,6 +47,9 @@ interface Cases {
     @Query("SELECT EXISTS(SELECT 1 FROM operations WHERE caseId=:id AND token=:token)")
     suspend fun seen(id: String, token: String): Boolean
 
+    @Query("SELECT * FROM operations WHERE caseId=:id")
+    suspend fun operations(id: String): List<Operation>
+
     @Insert suspend fun insert(r: RowData)
 
     @Update suspend fun update(r: RowData)
@@ -70,14 +73,14 @@ abstract class LocalDB : RoomDatabase() {
     abstract fun cases(): Cases
 }
 
-private class Vault {
+internal class Vault(private val alias: String) {
     private val key by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        store.getKey("minglu.v1", null) as? SecretKey
+        store.getKey(alias, null) as? SecretKey
             ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
                 init(
                     KeyGenParameterSpec.Builder(
-                            "minglu.v1",
+                            alias,
                             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
                         )
                         .setBlockModes("GCM")
@@ -111,10 +114,25 @@ class CaseRepository(
             .addMigrations(migration)
             .build(),
     val dir: File = File(context.noBackupFilesDir, "pages"),
+    keyAlias: String = "minglu.v1",
 ) {
+    companion object {
+        /** Keep the exact v1 key, paths and associated data for pre-account cases. */
+        fun scoped(context: Context, origin: String, owner: String?): CaseRepository {
+            val suffix = ownerNamespace(origin, owner) ?: return CaseRepository(context)
+            return CaseRepository(
+                context,
+                Room.databaseBuilder(context, LocalDB::class.java, "owner-$suffix.db")
+                    .addMigrations(migration).build(),
+                File(context.noBackupFilesDir, "owner-$suffix"),
+                "minglu.v2.$suffix",
+            )
+        }
+    }
+
     private val guard = Mutex()
     private val dao = db.cases()
-    private val vault = Vault()
+    private val vault = Vault(keyAlias)
     private val gson = Gson()
 
     private fun decode(row: RowData) =
@@ -145,7 +163,52 @@ class CaseRepository(
         }
 
     suspend fun create(r: Record) =
-        db.withTransaction { if (dao.get(r.id) == null) dao.insert(encode(r)) }
+        db.withTransaction {
+            if (dao.get(r.id) == null) {
+                val data = encode(r)
+                require(data.body.size < 1750000) { "事件文字较多，请拆分材料" }
+                dao.insert(data)
+            }
+        }
+
+    /** Copy a selected guest case into a different vault. Never change the original. */
+    suspend fun importCopy(source: CaseRepository, expected: Record) = withContext(Dispatchers.IO) {
+        require(dir != source.dir && !expected.demo)
+        guard.withLock {
+            val original = source.decode(requireNotNull(source.dao.get(expected.id)))
+            check(original.revision == expected.revision) { "STALE_PREVIEW" }
+            val tokens = source.dao.operations(original.id)
+            val copied = mutableListOf<File>()
+            val encoded = encode(original)
+            require(encoded.body.size < 1750000)
+            try {
+                db.withTransaction {
+                    require(dao.get(original.id) == null)
+                    for (m in original.materials.filter { it.file.isNotBlank() }) {
+                        require(m.file.matches(Regex("[a-f0-9-]{36}")))
+                        val bytes = source.page(original, m)
+                        dir.mkdirs()
+                        val dest = File(dir, m.file)
+                        check(dest.createNewFile())
+                        copied.add(dest)
+                        dest.outputStream().use {
+                            it.write(vault.seal(original.id + m.id, bytes))
+                            it.fd.sync()
+                        }
+                        check(vault.open(original.id + m.id, dest.readBytes()).contentEquals(bytes))
+                    }
+                    dao.insert(encoded)
+                    tokens.forEach { dao.op(it) }
+                    check(decode(requireNotNull(dao.get(original.id))) == original)
+                }
+            } catch (e: Throwable) {
+                withContext(NonCancellable) {
+                    if (dao.get(original.id) == null) copied.forEach { it.delete() }
+                }
+                throw e
+            }
+        }
+    }
 
     suspend fun remove(r: Record) =
         guard.withLock {

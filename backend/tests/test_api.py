@@ -64,11 +64,17 @@ def test_extract():
     assert not x["missing"]
 
 
-def test_optional():
+def test_optional(monkeypatch):
     app.dependency_overrides[public] = lambda: [fixture()]
 
+    assert ask(question="退健身卡",mode="model").status_code==401
+    async def owner(request):
+        return "test-id"
+    monkeypatch.setattr("app.main.model_owner",owner)
+    assert ask(question="退健身卡",mode="model").status_code==403
+    monkeypatch.setattr("app.main.reserve",lambda *args:None)
     def run():
-        return ask(question="退健身卡", mode="model")
+        return client.post("/v1/ask",json=sample | dict(question="退健身卡", mode="model"),headers={"X-Minglu-Approved":"DeepSeek"})
 
     assert run().status_code == 503
 
@@ -106,3 +112,18 @@ def test_auth_manifest(monkeypatch):
     monkeypatch.setenv("MINGLU_TOKEN", "test-only")
     assert ask().status_code == 401
     assert "test-only" not in client.get("/health").text
+
+
+def test_legacy_token_does_not_replace_model_login(monkeypatch):
+    monkeypatch.setenv("MINGLU_TOKEN", "test-only")
+    data = sample | dict(question="退健身卡", mode="model")
+    headers = {"X-Minglu-Token":"test-only", "X-Minglu-Approved":"DeepSeek"}
+    assert client.post("/v1/ask",json=data,headers=headers).status_code == 401
+    async def owner(request):
+        return "test-id" if request.headers.get("authorization") == "Bearer test-session" else None
+    monkeypatch.setattr("app.main.model_owner",owner)
+    app.dependency_overrides[public] = lambda: []
+    headers["Authorization"] = "Bearer test-session"
+    assert client.post("/v1/ask",json=data,headers=headers).status_code == 200
+    del headers["X-Minglu-Token"]
+    assert client.post("/v1/ask",json=data,headers=headers).status_code == 401

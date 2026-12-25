@@ -8,3 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = 'Minglu'
 include ':app'
 include ':ocr'
+include ':minglu-ui'

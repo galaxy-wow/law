@@ -1,0 +1,113 @@
+{
+  "name": "KYRIE66nb/mobile-agent",
+  "commit": "f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986",
+  "license": "Apache-2.0",
+  "icons": "Lucide 0.468.0, ISC + Feather MIT",
+  "files": [
+    {
+      "path": "LICENSE",
+      "blob": "db765fa9591f11994d330eabc92391da19ab21ec",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/LICENSE"
+    },
+    {
+      "path": "licenses/lucide-LICENSE",
+      "blob": "9b84f5ce4661a28270c8074167b4e54a9b1cf93e",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/licenses/lucide-LICENSE"
+    },
+    {
+      "path": "docs/THIRD_PARTY_NOTICES.md",
+      "blob": "b5b8c13dbf9a61adca87a51da54c9bcbedb5de98",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/docs/THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "path": "app/src/main/java/xyz/chouxuewei/mobile_agent/chat/ChatApp.kt",
+      "blob": "36e0168830c3189a91dd7cbb73fba6e98995cf14",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/java/xyz/chouxuewei/mobile_agent/chat/ChatApp.kt"
+    },
+    {
+      "path": "app/src/main/java/xyz/chouxuewei/mobile_agent/chat/ChatComponents.kt",
+      "blob": "4d175c7e4cc34e4fb460e60aba061bfcd721ca36",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/java/xyz/chouxuewei/mobile_agent/chat/ChatComponents.kt"
+    },
+    {
+      "path": "app/src/main/java/xyz/chouxuewei/mobile_agent/ui/theme/Theme.kt",
+      "blob": "9e15fe2b6bbee9e3f433dcdf1511f13055a39234",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/java/xyz/chouxuewei/mobile_agent/ui/theme/Theme.kt"
+    },
+    {
+      "path": "app/src/main/java/xyz/chouxuewei/mobile_agent/ui/theme/Type.kt",
+      "blob": "100e809c717a9f5fd4b1a9df6c4e54ec2ff6ed01",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/java/xyz/chouxuewei/mobile_agent/ui/theme/Type.kt"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_arrow_up.xml",
+      "blob": "7208d40555a88f2ad4c1d9f30b6a9f1850bfa550",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_arrow_up.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_search.xml",
+      "blob": "143677221fd933f55e9c14cabff7416d45b4d5a5",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_search.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_sparkles.xml",
+      "blob": "a9eb49165d809c75f4876a47b15b5e34c6e712d3",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_sparkles.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_panel_left.xml",
+      "blob": "70ca5772817da5b40f9081ed1f3dc97dc41462e1",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_panel_left.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_square_pen.xml",
+      "blob": "52c3171c1872e6d190544bb9b42d840ed3ca2dd5",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_square_pen.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_ellipsis.xml",
+      "blob": "c93e4189bbe7e34694b77d6fc8b3f9aaaa17f2d7",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_ellipsis.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_user_round.xml",
+      "blob": "c898c6988b61182e1dd9b5e3ed0ab5196bfa4b82",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_user_round.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_square.xml",
+      "blob": "e1adf44351a569ec55e653ebbc15b9ab58927024",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_square.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_plus.xml",
+      "blob": "0444a5d657b2df4cb59e9135df6d2c711801ec43",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_plus.xml"
+    },
+    {
+      "path": "app/src/main/res/drawable/lucide_settings.xml",
+      "blob": "225821af4fb2313267554e1848ac12d659c1fd01",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/app/src/main/res/drawable/lucide_settings.xml"
+    },
+    {
+      "path": "docs/assets/screenshots/chat-empty.png",
+      "blob": "33ffa1acd08237ef81e004c19fc626ea0b7f8391",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/docs/assets/screenshots/chat-empty.png"
+    },
+    {
+      "path": "docs/assets/screenshots/chat.png",
+      "blob": "06fee18029ab0900c9c331a83fbc4170bb92b64c",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/docs/assets/screenshots/chat.png"
+    },
+    {
+      "path": "docs/assets/screenshots/history-drawer.png",
+      "blob": "73e77bcbbfa7325252a6f248fdc7c6a0418e7160",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/docs/assets/screenshots/history-drawer.png"
+    },
+    {
+      "path": "docs/assets/screenshots/settings-general.png",
+      "blob": "09014ab442e921a9f4c07500ec3016837ae3d4b3",
+      "url": "https://github.com/KYRIE66nb/mobile-agent/blob/f4e1a59f7b8b3ce2867c8664d4ad9ff2ee008986/docs/assets/screenshots/settings-general.png"
+    }
+  ]
+}

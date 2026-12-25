@@ -100,6 +100,21 @@ data class Change(
         get() = "$msg/$target"
 }
 
+// v2 stores encrypted JSON. Older records use these defaults without rewriting ciphertext.
+data class SavedTurn(
+    val id: String = uid(), val question: String = "", val answer: String = "",
+    val model: String = "", val task: String = "consult", val created: String = now(),
+    val sources: Map<String, Int> = emptyMap()
+) {
+    override fun toString() = "SavedTurn($id)"
+}
+
+fun ownerNamespace(origin: String, owner: String?): String? {
+    if (owner == null) return null
+    require(owner.isNotBlank() && origin.isNotBlank())
+    return digest((origin.trimEnd('/') + "|" + owner).toByteArray())
+}
+
 data class Record(
     val id: String = uid(),
     val name: String = "",
@@ -118,6 +133,8 @@ data class Record(
     val log: List<String> = emptyList(),
     val exports: List<String> = emptyList(),
     val finished: Boolean = false,
+    val pinned: Boolean = false,
+    val turns: List<SavedTurn> = emptyList(),
 ) {
     val active
         get() = life == "处理中"
@@ -141,6 +158,13 @@ data class Record(
                 materials.any { it.status.startsWith("待核") } -> "分析核对"
                 else -> "准备沟通"
             }
+
+    fun includeTurns(selected: List<SavedTurn>): Record {
+        require(active && selected.isNotEmpty())
+        val merged = (turns + selected).distinctBy { it.id }
+        return if (merged.size == turns.size) this
+        else copy(turns = merged).note("保存 ${merged.size - turns.size} 轮咨询 · 未写入事实或账目")
+    }
 
     fun note(event: String) = copy(log = listOf("${now()}  $event") + log)
 
@@ -194,6 +218,7 @@ data class Record(
                             else it
                         },
                 changes = changes.filterNot { it.msg == id },
+                turns = turns.filterNot { it.sources.containsKey(id) },
                 drafts = drafts.filterNot { it.refs.containsKey(id) },
             )
             .note("${m.tag} 原件已删除，相关引用失效")

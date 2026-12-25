@@ -39,3 +39,9 @@ logs/
 *.iml
 .env.*
 !.env.example
+
+.venv02/
+release_0.2/
+release_0.2.1/
+/backend/.env
+.run/

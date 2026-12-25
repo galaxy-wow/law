@@ -33,60 +33,14 @@ fun Workspace.open(url: String) {
 }
 
 @Composable
-fun Workspace.Home(p: Page, all: List<Record>) {
-    val stackTools = LocalDensity.current.fontScale > 1.15f
-    @OptIn(ExperimentalLayoutApi::class)
-    FlowRow(
-        full,
-        horizontalArrangement = gap,
-        verticalArrangement = gap,
-        maxItemsInEachRow = if (stackTools) 1 else 2,
-    ) {
-        listOf("帮我看合同" to "找出要问清的约定", "整理一件事" to "按时间核对材料").forEachIndexed { i, item ->
-            Panel(
-                if (i == 0) soft else warm,
-                Modifier.weight(1f).clip(shape).clickable {
-                    if (i == 0) go("整理材料") { this["kind"] = "协议" } else go("确认建档")
-                },
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Glyph(if (i == 0) "原文" else "事件空间", ink, 19)
-                    Txt(item.first, 16, ink, true)
-                }
-                Txt(item.second, 13, quiet)
-            }
-        }
-    }
-    all.firstOrNull { it.active }
-        ?.let { r ->
-            Heading("继续处理")
-            Entry((if (r.demo) "模拟 · " else "") + r.name, r.stage + "  ·  " + r.channel, "事件空间") {
-                detail(r.id)
-            }
-        }
-    Heading("常见问题")
-    listOf("工资晚发了，该先留什么？" to "工资", "退租时押金被扣了怎么办？" to "首页").forEach { (s, i) ->
-        Entry(s, icon = i) { go("问明路") { this["q"] = s } }
-    }
-    Entry("找人咨询与申请法援", "了解渠道和需要准备的材料", "咨询") { go("求助指引") }
-    Row(full, Arrangement.SpaceBetween) {
-        Link("体验模拟事件") { go("体验模拟事件") }
-        Voice(p)
-    }
-    if (p["q"].length > 500) Entry("改为整理长材料", "完整保留输入内容") { go("整理材料") { this["text"] = p["q"] } }
-}
-
-@Composable
 fun Workspace.Voice(p: Page) {
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { s
                 ->
-                p["q"] = s
-                toast("已填入首页，请核对后再提问")
+                conversation.input = s
+                root(0)
+                toast("已填入输入框，请核对后再提问")
             }
         }
     Link("语音输入") { p["voice"] = "true" }
@@ -244,7 +198,7 @@ fun Workspace.Answer(p: Page) {
     Row(full, Arrangement.SpaceBetween) {
         Link("换个说法") {
             root(0)
-            top["q"] = q
+            conversation.input = q
         }
         Link("举例") { p["example"] = "true" }
         ReadAloud(a.brief + a.next)
@@ -258,7 +212,10 @@ fun Workspace.Answer(p: Page) {
     if (p["check"].isNotBlank())
         Warn(if (p["check"].has("一定", "肯定", "保证", "全退")) "还不能下定论。" + a.why else "请对照条件复核。" + a.why)
     if (cloud && BuildConfig.DEBUG) Act("预览线上核对内容", false) { go("线上核对") { this["q"] = q } }
-    Link("结束临时咨询，不保存") { root(0) }
+    Link("结束临时咨询，不保存") {
+        conversation = ConversationBuffer(conversation.caseId)
+        root(0)
+    }
 }
 
 @Composable
@@ -384,7 +341,7 @@ fun Workspace.ListCases(p: Page, all: List<Record>) {
         Panel {
             Heading("这里还没有匹配的事件")
             Note("咨询默认不保存。确认建档后，材料和进展会留在本机。")
-            Link("体验模拟事件") { go("体验模拟事件") }
+            if (BuildConfig.DEBUG) Link("体验模拟事件") { go("体验模拟事件") }
         }
     rows.forEach { r ->
         Entry(

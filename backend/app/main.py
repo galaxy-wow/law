@@ -1,9 +1,10 @@
-"""Stateless API. Only explicitly imported, reviewed public records can become citations."""
+"""Minglu API. Users persist in a private DB. Conversation and law requests are stateless."""
 
 import asyncio
 import os
 import re
 import hashlib
+from contextlib import asynccontextmanager
 from datetime import date
 from typing import Literal, Annotated, Protocol
 import httpx
@@ -13,7 +14,27 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from .retrieval.lawq_adapter import load, search, Scope, validate
 
-app = FastAPI(title="明路", version="1.0.0")
+from .auth import close_auth, init_auth, mount_auth, ready, model_owner
+from . import config, deepseek
+from .privacy import redact
+from .limits import reserve
+from .chat import router as chat_router, settings as chat_settings
+
+
+@asynccontextmanager
+async def lifespan(app):
+    config.initialize()
+    await init_auth()
+    try:
+        yield
+    finally:
+        await close_auth()
+
+
+app = FastAPI(title="明路", version="0.2.1", lifespan=lifespan)
+mount_auth(app)
+app.include_router(chat_router)
+
 Text = Annotated[str, Field(min_length=1, max_length=8000)]
 Ident = Annotated[str, Field(pattern=r"^[\w-]{1,64}$")]
 
@@ -91,10 +112,8 @@ class ModelProvider(Protocol):
 
 class HttpProvider:
     async def choose(self, q, rows):
-        url = os.environ["MODEL_BASE_URL"].rstrip("/")
-        if os.getenv("MODEL_PROVIDER") != "openai_compatible" or not url.startswith(
-            "https://"
-        ):
+        cfg = chat_settings()
+        if cfg is None:
             raise ValueError()
         import json
 
@@ -114,20 +133,9 @@ class HttpProvider:
             },
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
-            result = await client.post(
-                url + "/chat/completions",
-                headers={"Authorization": "Bearer " + os.environ["MODEL_API_KEY"]},
-                json=dict(
-                    model=os.environ["MODEL_NAME"],
-                    messages=messages,
-                    response_format={"type": "json_object"},
-                ),
-            )
-            result.raise_for_status()
-            return Selection.model_validate_json(
-                result.json()["choices"][0]["message"]["content"]
-            )
+        messages[-1]["content"] = redact(messages[-1]["content"])
+        text, _ = await deepseek.complete(cfg, messages, structured=True)
+        return Selection.model_validate_json(text)
 
 
 def provider() -> ModelProvider:
@@ -135,7 +143,7 @@ def provider() -> ModelProvider:
 
 
 def public():
-    return load(os.getenv("MINGLU_DB", "public.db"))
+    return load(str(config.path("MINGLU_DB","public.db")))
 
 
 def version(rows):
@@ -149,6 +157,12 @@ def fail(code, status=422):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
+    # Avoid reflecting form fields, case details or material snippets in errors.
+    if (
+        request.url.path.startswith(("/auth/", "/users/"))
+        or request.url.path == "/v1/chat"
+    ):
+        return JSONResponse(status_code=422, content={"detail": "INVALID_REQUEST"})
     return fail("INVALID_INPUT")
 
 
@@ -156,14 +170,19 @@ async def invalid(request, exc):
 async def authorize(request: Request, call_next):
     import secrets
 
+    # Only legacy endpoints use the optional static token. Chat always needs an active user.
     token = os.getenv("MINGLU_TOKEN")
     if (
         token
-        and request.url.path.startswith("/v1/")
+        and request.url.path in {"/v1/ask", "/v1/extract", "/v1/rules/manifest"}
         and not secrets.compare_digest(
             request.headers.get("authorization", "").encode(),
             ("Bearer " + token).encode(),
         )
+        # A signed-in model request already uses Authorization for its user session.
+        and not (request.url.path == "/v1/ask" and secrets.compare_digest(
+            request.headers.get("X-Minglu-Token", "").encode(), token.encode()
+        ))
     ):
         return fail("UNAUTHORIZED", 401)
     try:
@@ -179,22 +198,27 @@ class Health(Model):
     version: str
     sources: bool
     mode: str
+    configured: bool
+    provider: Literal["remote"]
+    vendor: Literal["DeepSeek"]
+    model: str | None
+    database: bool
+    accounts: bool
+    ai_issue: str | None
 
 
 @app.get("/health")
-def health() -> Health:
+async def health() -> Health:
+    ok = await ready()
     return Health(
-        status="ok",
+        configured=chat_settings() is not None,
+        provider="remote", vendor="DeepSeek",
+        model=config.model() if config.model() in config.MODELS else None,
+        ai_issue=config.issue(), database=ok, accounts=ok,
+        status="ok" if ok else "degraded",
         version=app.version,
         sources=bool(version(public())),
-        mode=(
-            "model_configured"
-            if os.getenv("MODEL_PROVIDER") == "openai_compatible"
-            and all(
-                os.getenv(k) for k in ("MODEL_BASE_URL", "MODEL_NAME", "MODEL_API_KEY")
-            )
-            else "rules_only"
-        ),
+        mode="model_configured" if chat_settings() else "rules_only",
     )
 
 
@@ -222,6 +246,14 @@ async def ask(
     model: ModelProvider = Depends(provider),
     rows=Depends(public),
 ):
+    if q.mode == "model":
+        owner = await model_owner(request)
+        if owner is None:
+            return fail("UNAUTHORIZED", 401)
+        if request.headers.get("X-Minglu-Approved") != "DeepSeek":
+            return fail("INVALID_INPUT", 403)
+        if len(q.question)+sum(len(f.text) for f in q.facts+q.excerpts)>10000:
+            return fail("INVALID_INPUT")
     if re.search(
         "人身威胁|家暴|人身危险|刑事|法院文件|未成年|境外|另一个国家", q.question
     ):
@@ -257,6 +289,7 @@ async def ask(
     if q.mode == "model":
         if await request.is_disconnected():
             return fail("TIMEOUT", 504)
+        await asyncio.to_thread(reserve,owner,q.request_id)
         try:
             pick = await asyncio.wait_for(model.choose(q, candidates), timeout=10)
         except (httpx.TimeoutException, asyncio.TimeoutError, TimeoutError):

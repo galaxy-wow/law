@@ -1,6 +1,8 @@
 package com.minglu.assistant
 
 import android.app.Application
+import com.minglu.assistant.upgrade.MingluApi
+import com.minglu.assistant.upgrade.MingluSession
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -95,7 +97,102 @@ class MainActivity : ComponentActivity() {
 }
 
 class Workspace(val app: Application) : AndroidViewModel(app) {
-    val repo = CaseRepository(app)
+    val origin = app.getString(R.string.service_origin)
+    val api = MingluApi(origin, allowLocalDebug = BuildConfig.DEBUG)
+    var session by mutableStateOf<MingluSession?>(null)
+        private set
+    var conversation by mutableStateOf(ConversationBuffer())
+    var repo = CaseRepository(app)
+        private set
+    var allRecords by mutableStateOf<List<Record>>(emptyList())
+        private set
+    private var observer: Job? = null
+    private var jobs = SupervisorJob(viewModelScope.coroutineContext[Job])
+    private fun observe(active: CaseRepository) {
+        observer = viewModelScope.launch {
+            launch(Dispatchers.IO) {
+                try { active.clean() } catch (e: Exception) {
+                    if (e !is CancellationException && repo === active) failure = true
+                }
+            }
+            active.records.catch { if (repo === active) failure = true }
+                .collect { if (repo === active) allRecords = it }
+        }
+    }
+
+    private val identity = SessionVault(app, origin)
+    var restoring by mutableStateOf(true)
+        private set
+    var restoreError by mutableStateOf(false)
+        private set
+
+    fun restoreIdentity() {
+        restoreError = false
+        viewModelScope.launch {
+            val token = withContext(Dispatchers.IO) {
+                runCatching { identity.read() }.getOrElse {
+                    identity.replace(null)
+                    null
+                }
+            }
+            if (token != null) {
+                try {
+                    val profile = api.me(token)
+                    val incoming = stack.filter { it.name == "收到分享" }
+                    switchIdentity(MingluSession(token, profile))
+                    stack.addAll(incoming)
+                } catch (error: com.minglu.assistant.upgrade.MingluError) {
+                    if (error.status != 401) {
+                        restoreError = true
+                        return@launch
+                    }
+                    identity.replace(null)
+                    toast("登录已失效，请重新登录")
+                }
+            }
+            restoring = false
+        }
+    }
+    fun useGuest() {
+        identity.replace(null)
+        restoreError = false
+        restoring = false
+    }
+    fun switchIdentity(next: MingluSession?) {
+        if (next?.accessToken != session?.accessToken) {
+            runCatching { identity.replace(next?.accessToken) }.onFailure {
+                identity.replace(null)
+                toast("未能安全保存登录状态，下次打开请重新登录")
+            }
+        }
+        val prev = session
+        if (prev?.profile?.id == next?.profile?.id) { session = next; return }
+        val old = repo
+        val newRepository = CaseRepository.scoped(app, origin, next?.profile?.id)
+        val incoming = conversation.takeIf {
+            prev == null && next != null && it.caseId == null && it.input.isNotBlank()
+        }?.input
+        val oldTasks = jobs
+        oldTasks.cancel()
+        jobs = SupervisorJob(viewModelScope.coroutineContext[Job])
+        val oldObserver = observer
+        oldObserver?.cancel()
+        cancel()
+        cloud = false
+        grants = emptyList()
+        failure = false
+        allRecords = emptyList()
+        conversation = ConversationBuffer().also { it.carry = incoming }
+        root(0)
+        repo = newRepository
+        session = next
+        observe(newRepository)
+        viewModelScope.launch(NonCancellable + Dispatchers.IO) {
+            oldTasks.join()
+            oldObserver?.join()
+            old.db.close()
+        }
+    }
     val ocr = PaddleOcrEngine(app)
     private val prefs = app.getSharedPreferences("options", 0)
     var large by mutableStateOf(prefs.getBoolean("large", false))
@@ -108,12 +205,9 @@ class Workspace(val app: Application) : AndroidViewModel(app) {
         get() = stack.last()
 
     var failure by mutableStateOf(false)
-    val cases =
-        repo.records
-            .catch { failure = true }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
     init {
+        observe(repo)
+        restoreIdentity()
         viewModelScope.launch(Dispatchers.IO) {
             File(app.cacheDir, "capture")
                 .listFiles()
@@ -123,7 +217,7 @@ class Workspace(val app: Application) : AndroidViewModel(app) {
                 .listFiles()
                 ?.filter { it.name.startsWith("inbox") && it.extension == "pdf" }
                 ?.forEach { it.delete() }
-            runCatching { repo.clean() }.onFailure { failure = true }
+
         }
     }
 
@@ -143,7 +237,8 @@ class Workspace(val app: Application) : AndroidViewModel(app) {
     fun root(i: Int) {
         cancel()
         stack.clear()
-        stack.add(Page(roots[i]))
+        stack.add(Page(roots[0]))
+        if (i != 0) stack.add(Page(roots[i]))
     }
 
     fun push(page: Page) {
@@ -160,7 +255,9 @@ class Workspace(val app: Application) : AndroidViewModel(app) {
         )
 
     fun detail(id: String, tab: String = "进展") {
-        root(1)
+        root(0)
+        if (conversation.caseId != id && !conversation.dirty() &&
+            allRecords.none { it.id == id && !it.active }) conversation = ConversationBuffer(id)
         push(Page("事件详情", id).apply { this["tab"] = tab })
     }
 
@@ -176,7 +273,7 @@ class Workspace(val app: Application) : AndroidViewModel(app) {
     fun run(p: Page, block: suspend () -> Unit) {
         if (p.busy || top !== p) return
         p.busy = true
-        viewModelScope.launch {
+        viewModelScope.launch(jobs) {
             try {
                 block()
             } catch (e: CancellationException) {
@@ -247,7 +344,11 @@ class Workspace(val app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         cancel()
+        jobs.cancel()
+        observer?.cancel()
         CoroutineScope(Dispatchers.IO).launch {
+            jobs.join()
+            observer?.join()
             ocr.close()
             repo.db.close()
         }

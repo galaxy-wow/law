@@ -84,13 +84,19 @@ fun Workspace.CheckClaim(p: Page) {
 fun Workspace.Settings(p: Page, all: List<Record>) {
     Panel {
         Heading("隐私与授权")
+        Note(if (session == null) "访客空间 · 升级前的本机事件保留在这里。"
+            else "已登录 · " + session!!.profile.displayName + "。仅当前账号可见。")
+        Entry("全部事件与归档", "查找、恢复、导出或删除本机事件", "事件空间") { go("事件空间") }
+        if (session != null) Entry("从访客空间复制事件", "逐件选择，原始记录保留在访客空间") { go("本机事件导入") }
+        Entry("本机工具", "核对账目、检查协议、准备文书", "工具箱") { go("工具箱") }
+        Entry("人工帮助与法律援助", icon = "咨询") { go("求助指引") }
         Note("事件加密保存在这台设备。卸载、清除数据或密钥失效可能无法恢复。临时咨询离开后不会建档。")
         if (BuildConfig.DEBUG)
             Check("允许逐次请求开发机核对", cloud) {
                 cloud = it
                 if (!it) cancel()
             }
-        Note("仅本次运行有效。默认不上传，不后台重试。关闭后丢弃迟到结果，已发出的请求无法收回。")
+        if (BuildConfig.DEBUG) Note("此开关只控制本机规则页的线上核对。AI 咨询另需每次确认，已发出的请求无法收回。")
         grants.forEach { Note(it) }
     }
     Panel {
@@ -108,8 +114,7 @@ fun Workspace.Settings(p: Page, all: List<Record>) {
                 .onFailure { toast("请在系统日历中手动设置") }
         }
     }
-    Entry("导出与删除", "在事件的文书页导出，管理页确认删除", "事件空间") { root(1) }
-    Entry("体验模拟事件", "与本人事件分开标识", "核查") { go("体验模拟事件") }
+    if (BuildConfig.DEBUG) Entry("体验模拟事件", "与本人事件分开标识", "核查") { go("体验模拟事件") }
     if (all.any { it.demo }) {
         p.Tick("delete", "仅清除所有模拟资料，无法恢复")
         if (p.flag("delete"))
@@ -120,12 +125,12 @@ fun Workspace.Settings(p: Page, all: List<Record>) {
                 }
             }
     }
-    Link("开源声明  ·  明路 0.1.0") { p["lic"] = (!p.flag("lic")).toString() }
+    Link("开源声明  ·  明路 0.2.0") { p["lic"] = (!p.flag("lic")).toString() }
     if (p.flag("lic")) {
         Note("AndroidX · Kotlin · Gson · OkHttp · PaddleOCR / PP-OCRv5 · OpenCV · ONNX Runtime")
         Note(
             remember {
-                listOf("ONNXRuntime.txt", "Paddle-LICENSE.txt").joinToString("\n") {
+                listOf("licenses/mobile-agent-LICENSE", "licenses/lucide-LICENSE", "ONNXRuntime.txt", "Paddle-LICENSE.txt").joinToString("\n") {
                     app.assets.open(it).bufferedReader().use { reader -> reader.readText() }
                 }
             }

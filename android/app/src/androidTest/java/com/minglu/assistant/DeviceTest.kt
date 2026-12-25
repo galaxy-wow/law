@@ -135,21 +135,65 @@ class FlowTest{
         Thread.sleep(450)
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let{output(name+".png").writeBytes(it.png())}
     }
+    private fun menu(label: String) {
+        ui.onNodeWithContentDescription("对话菜单").performClick()
+        ui.onNodeWithText(label).performClick()
+    }
+
+    private fun sendQuestion(question: String) {
+        ui.onNodeWithTag("composer").performClick().performTextInput(question)
+        ui.runOnUiThread {
+            ui.activity.currentFocus?.let { view ->
+                ui.activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    .hideSoftInputFromWindow(view.windowToken, 0)
+            }
+        }
+        ui.onNodeWithTag("send").assertIsEnabled().performClick()
+    }
+
+    private fun askLocally(question: String) {
+        ui.onNodeWithContentDescription("添加材料").performClick()
+        click("本机提示")
+        sendQuestion(question)
+        ui.onNodeWithTag("messages").performScrollToNode(hasText("查看本机依据和限制"))
+        ui.onNodeWithText("本机规则 · 未调用 AI").assertExists()
+        click("查看本机依据和限制")
+    }
+
+    @Test fun accountScreens() {
+        menu("账号管理")
+        ui.onNodeWithText("登录明路").assertExists()
+        ui.onNodeWithText("登录").assertIsNotEnabled()
+        click("还没有账号，去注册")
+        ui.onNodeWithText("创建明路账号").assertExists()
+        ui.onNodeWithText("昵称（选填）").assertExists()
+        ui.onNodeWithText("注册").assertIsNotEnabled()
+        click("已有账号，去登录")
+        ui.onNodeWithText("登录明路").assertExists()
+        ui.onNodeWithText("返回咨询").performClick()
+        ui.onNodeWithTag("send").assertIsNotEnabled()
+        val question = "健身卡能退吗？"
+        sendQuestion(question)
+        ui.onNodeWithText("登录明路").assertExists()
+        ui.onNodeWithText("返回咨询").performClick()
+        ui.onNodeWithTag("composer").assertTextContains(question)
+    }
+
     @Test fun developerService(){
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("server")=="yes")
-        clickRoot("我的")
+        menu("隐私与设置")
         click("允许逐次请求开发机核对")
-        clickRoot("首页")
-        click("换个示例")
-        click("问明路  →")
+        ui.onNodeWithContentDescription("返回").performClick()
+        askLocally("健身房说办卡一律不退，能退吗？")
         click("预览线上核对内容")
         click("已检查内容，授权本次发送")
         click("发送一次")
         ui.waitUntil(15000){ui.onAllNodesWithText("服务资料不足",substring=true).fetchSemanticsNodes().isNotEmpty()}
     }
-    private fun clickRoot(s:String){ui.onNodeWithText(s).performClick();ui.waitForIdle()}
     @Test fun recover(){
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("recover")=="yes")
+        menu("隐私与设置")
+        click("全部事件与归档")
         ui.waitUntil(8000){ui.onAllNodesWithText("模拟 · 健身次卡退费").fetchSemanticsNodes().isNotEmpty()}
         click("模拟 · 健身次卡退费")
         ui.onNodeWithText("需要补件").assertExists()
@@ -164,26 +208,28 @@ class FlowTest{
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("small")=="yes")
         ui.runOnUiThread{ui.activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
         capture("small")
-        clickRoot("工具箱")
-        clickRoot("事件空间")
-        clickRoot("我的")
-        clickRoot("首页")
-        ui.onNodeWithContentDescription("输入问题").performClick().performTextInput("工资晚发了")
-        ui.runOnUiThread{ui.activity.currentFocus?.let{v->ui.activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken,0)}}
-        click("问明路  →")
+        ui.onNodeWithContentDescription("添加材料").performClick()
+        click("本机工具")
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithContentDescription("返回").performClick()
+        menu("隐私与设置")
+        click("全部事件与归档")
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithContentDescription("返回").performClick()
+        askLocally("工资晚发了")
         ui.onNodeWithText("实际安排工作和发薪的是哪家单位？").assertExists()
         capture("small_ask")
     }
     @Test fun flow(){
         ui.runOnUiThread{ui.activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)}
         capture("home")
-        click("换个示例")
-        click("问明路  →")
+        askLocally("健身房说办卡一律不退，能退吗？")
         capture("ask")
         click("不知道")
         click("保存为事件")
         click("取消，不保存")
         click("结束临时咨询，不保存")
+        menu("隐私与设置")
         click("体验模拟事件")
         click("确认体验模拟事件")
         ui.waitUntil(8000){ui.onAllNodesWithText("准备沟通消息  →").fetchSemanticsNodes().isNotEmpty()}

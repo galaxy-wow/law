@@ -277,6 +277,11 @@ fun Workspace.MaterialForm(p: Page, r: Record?, old: Mat?) {
         )
             Warn("已有同额付款。如可能是副本，请先选待核付款，在分析中确认同笔。")
     }
+    if (old == null && text.isNotBlank()) {
+        Act("只选文字带回咨询", false) {
+            go("选择片段", r) { this["text"] = text; this["title"] = kind + " · 第 " + (pic?.page ?: 1) + " 页" }
+        }
+    }
     if (r == null) {
         Act("选择事件并预览保存") { go("选择事件") }
         return
@@ -357,7 +362,7 @@ fun Workspace.Original(p: Page, r: Record, m: Mat) {
     if (m.kind != "对方回复") Act("更正记录", false) { go("更正材料", r, m) }
     Link("删除材料") { p["del"] = "true" }
     if (p.flag("del")) {
-        Warn("永久删除原页、全部文字版本、相关回复动作及 ${r.drafts.count{m.id in it.refs}} 份关联草稿。同笔引用将失效，外部副本不受影响。")
+        Warn("永久删除原页、全部文字版本、相关回复动作、${r.turns.count{m.id in it.sources}} 轮关联咨询及 ${r.drafts.count{m.id in it.refs}} 份关联草稿。同笔引用将失效，外部副本不受影响。")
         Act("确认永久删除") { save(p, r, "材料") { it.drop(m.id) } }
     }
 }

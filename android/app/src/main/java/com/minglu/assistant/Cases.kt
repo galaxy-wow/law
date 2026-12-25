@@ -37,6 +37,10 @@ fun Workspace.CasePage(p: Page, r: Record?) {
 fun Workspace.Detail(p: Page, r: Record) {
     Row(full, Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Txt(r.name, 24, ink, true, Modifier.weight(1f))
+        if (r.active) Link("继续咨询") {
+            root(0)
+            if (conversation.caseId != r.id) requestSwitch(r.id)
+        }
         Link("管理") { go("管理事件", r) }
     }
     Row(full, Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -49,6 +53,7 @@ fun Workspace.Detail(p: Page, r: Record) {
             Modifier.clip(RoundedCornerShape(9.dp)).background(warm).padding(8.dp),
         )
     }
+    if (r.turns.isNotEmpty()) Note("已保存 ${r.turns.size} 轮咨询，在对话中查看。")
     val tab = p["tab"]
     Tabs(listOf("进展", "材料", "分析", "文书"), tab) { p["tab"] = it }
     if (!r.active) Warn("当前只读，请在管理中恢复。重开前核实规则变化。")
@@ -101,8 +106,8 @@ fun Workspace.Progress(p: Page, r: Record) {
     val contact = r.contacted
     val pending = r.tasks.firstOrNull()
     if (r.active)
-        Panel(deep) {
-            Txt("接下来  ·  ${r.channel}", 14, Color(0xffb8dbcf))
+        Panel(soft) {
+            Txt("接下来  ·  ${r.channel}", 14, quiet)
             Txt(
                 when {
                     r.finished -> "已标记完成"
@@ -112,10 +117,10 @@ fun Workspace.Progress(p: Page, r: Record) {
                     else -> "准备沟通内容"
                 },
                 21,
-                Color.White,
+                ink,
                 true,
             )
-            Txt(r.goal.ifBlank { "先核对材料，确认要解决的问题。" }, 15, mint)
+            Txt(r.goal.ifBlank { "先核对材料，确认要解决的问题。" }, 15, quiet)
             if (!r.finished)
                 Act(
                     when {
@@ -123,7 +128,7 @@ fun Workspace.Progress(p: Page, r: Record) {
                         contact -> "收到回复  →"
                         else -> "准备沟通消息  →"
                     },
-                    false,
+                    true,
                 ) {
                     when {
                         pending != null -> go("原文定位", r, r.material(pending.msg))
@@ -142,7 +147,7 @@ fun Workspace.Progress(p: Page, r: Record) {
             Act("我已实际联系，标记等待回复", false) {
                 save(p, r) { it.copy(contacted = true).note("本人确认已联系 · " + it.channel) }
             }
-        if (r.demo && r.id == "DEMO-A")
+        if (BuildConfig.DEBUG && r.demo && r.id == "DEMO-A")
             Link("导入模拟回复 M04") {
                 val arr =
                     JSONObject(
@@ -225,7 +230,7 @@ fun Workspace.TimelineView(r: Record) {
                                 Modifier.padding(top = 4.dp)
                                     .size(11.dp)
                                     .clip(shape)
-                                    .background(teal)
+                                    .background(accent)
                             )
                         }
                         Column(Modifier.weight(1f)) {
@@ -255,6 +260,16 @@ fun Workspace.Analysis(p: Page, r: Record) {
     Heading("选择核对范围")
     r.materials.forEach { m -> p.Tick(m.id, "${m.tag} · ${m.kind}  v${m.version}", true) }
     val mats = r.materials.filter { p.flag(it.id, true) }
+    if (r.active && mats.any { it.text.isNotBlank() }) {
+        Act("选择片段，请 AI 分析", false) {
+            if (conversation.caseId != r.id && conversation.dirty()) {
+                toast("请先保存或结束上一次咨询")
+            } else {
+                resumeCase(r.id)
+                go("咨询选项", r) { this["scope"] = mats.map { it.id }.joinToString(",") }
+            }
+        }
+    }
     Heading("手工对账")
     if (r.active)
         Row(full, gap) {
@@ -416,7 +431,11 @@ fun Workspace.Manage(p: Page, r: Record) {
             save(p, r) { it.copy(finished = !it.finished).note("更新完成状态") }
         }
         listOf("已暂停", "已归档").forEach { s ->
-            Link(s.drop(1) + "事件") { save(p, r, life = true) { it.copy(life = s) } }
+            Link(s.drop(1) + "事件") {
+                if (conversation.caseId == r.id && conversation.dirty())
+                    toast("请先保存或结束当前咨询")
+                else save(p, r, life = true) { it.copy(life = s) }
+            }
         }
     } else {
         Warn("重新打开后请核实时间和规则变化。")
@@ -429,6 +448,7 @@ fun Workspace.Manage(p: Page, r: Record) {
         Act("永久删除这件事", false) {
             run(p) {
                 repo.remove(r)
+                if (conversation.caseId == r.id) conversation = ConversationBuffer()
                 root(1)
             }
         }

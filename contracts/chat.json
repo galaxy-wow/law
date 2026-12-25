@@ -1,0 +1,13 @@
+{
+  "request_id": "dbef3c1d-363b-401f-b4b3-3d99805a3056",
+  "approved": true,
+  "task": "draft",
+  "messages": [
+    {"role": "user", "content": "健身卡里还有 17 次，商家说不能退。"},
+    {"role": "assistant", "content": "请先保留商家回复，并核对使用记录。"},
+    {"role": "user", "content": "请按上文的剩余次数写一条消息，请商家提供书面明细。"}
+  ],
+  "excerpts": [
+    {"id": "M04", "text": "截图已收到，请再补完整的付款记录。"}
+  ]
+}

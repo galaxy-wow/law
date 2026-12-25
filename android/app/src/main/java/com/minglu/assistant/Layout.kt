@@ -22,9 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
-val teal = Color(0xff086958)
-val deep = Color(0xff103f39)
-val mint = Color(0xffe3f2eb)
+val deep = Color(0xff0A2957)
+val mint = Color(0xffe8edfa)
 val ink
     @Composable get() = MaterialTheme.colorScheme.onSurface
 val paper
@@ -36,9 +35,9 @@ val quiet
 val soft
     @Composable get() = MaterialTheme.colorScheme.primaryContainer
 val warm
-    @Composable get() = MaterialTheme.colorScheme.tertiaryContainer
+    @Composable get() = com.minglu.assistant.upgrade.LocalChatColors.current.warningSoft
 val brown
-    @Composable get() = MaterialTheme.colorScheme.tertiary
+    @Composable get() = com.minglu.assistant.upgrade.LocalChatColors.current.warning
 val bg
     @Composable get() = MaterialTheme.colorScheme.background
 val shape = RoundedCornerShape(18.dp)
@@ -128,8 +127,8 @@ fun Act(
         shape = RoundedCornerShape(14.dp),
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = if (primary) teal else soft,
-                contentColor = if (primary) Color.White else accent,
+                containerColor = if (primary) accent else soft,
+                contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else accent,
             ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -228,44 +227,35 @@ fun Tabs(items: List<String>, selected: String, change: (String) -> Unit) {
 
 @Composable
 fun Minglu(vm: Workspace) {
-    val colors =
-        if (isSystemInDarkTheme())
-            darkColorScheme(
-                primary = Color(0xff92dcc8),
-                background = Color(0xff102321),
-                surface = Color(0xff1b3330),
-                onSurface = Color(0xffeef9f6),
-                onSurfaceVariant = Color(0xffb4ccc6),
-                primaryContainer = Color(0xff24483e),
-                tertiary = Color(0xffffc78c),
-                tertiaryContainer = Color(0xff463323),
-            )
-        else
-            lightColorScheme(
-                primary = teal,
-                background = Color(0xfff6f8f5),
-                surface = Color.White,
-                onSurface = Color(0xff163735),
-                onSurfaceVariant = Color(0xff5e7472),
-                primaryContainer = mint,
-                tertiary = Color(0xff98541e),
-                tertiaryContainer = Color(0xfff7ecd9),
-            )
     val d = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(d.density, d.fontScale * (if (vm.large) 1.22f else 1f))
     ) {
-        MaterialTheme(colorScheme = colors) { vm.Screen() }
+        com.minglu.assistant.upgrade.MingluTheme { vm.Screen() }
     }
 }
 
 @Composable
 private fun Workspace.Screen() {
+    if (restoring) {
+        Column(Modifier.fillMaxSize().background(bg).safeDrawingPadding().padding(24.dp),
+            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (restoreError) {
+                Text("暂时无法验证登录状态。请检查明路服务和连接，或退出本机登录后以访客身份使用。")
+                Button(onClick = ::restoreIdentity) { Text("重新连接") }
+                TextButton(onClick = ::useGuest) { Text("退出本机登录，使用访客模式") }
+            } else CircularProgressIndicator()
+        }
+        return
+    }
     val p = top
-    val all by cases.collectAsState()
+    val all = allRecords
+    if (p.name == roots[0]) {
+        ChatHome()
+        return
+    }
     val r = all.find { it.id == p.caseId }
-    val index = roots.indexOf(p.name)
-    BackHandler(index != 0) { back() }
+    BackHandler { if (!p.busy) back() }
     Column(
         Modifier.fillMaxSize().background(bg).safeDrawingPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,26 +266,13 @@ private fun Workspace.Screen() {
                 full.heightIn(min = 60.dp).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (index == 0) {
-                    Image(painterResource(R.drawable.icon), null, Modifier.size(34.dp))
-                    Txt("明路", 24, ink, true, Modifier.padding(start = 9.dp))
-                    Spacer(Modifier.weight(1f))
-                    Txt("仅在本机", 14, accent)
-                } else {
-                    if (index < 0)
-                        IconButton({ back() }) {
-                            Box(Modifier.semantics { contentDescription = "返回" }) { Glyph("返回") }
-                        }
-                    Text(
-                        p.name,
-                        Modifier.weight(1f),
-                        color = ink,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (index < 0) Spacer(Modifier.width(48.dp))
+                IconButton({ if (!p.busy) back() }) {
+                    Box(Modifier.semantics { contentDescription = "返回" }) { Glyph("返回") }
                 }
+                Text(if (p.name == "我的") "设置" else p.name,
+                    Modifier.weight(1f), color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center)
+                Spacer(Modifier.width(48.dp))
             }
             if (failure) Warn("无法读取本机密钥或资料。请保留应用数据，切勿卸载或清空。")
             if (p.busy) LinearProgressIndicator(full)
@@ -318,10 +295,13 @@ private fun Workspace.Screen() {
                         Modifier.weight(1f).verticalScroll(scroll).padding(bottom = 30.dp),
                         Arrangement.spacedBy(14.dp),
                     ) {
-                        if (index == 0) HomeTop(p)
                         Column(full.padding(horizontal = 18.dp), Arrangement.spacedBy(13.dp)) {
                             when (p.name) {
-                                "首页" -> Home(p, all)
+                                "咨询选项" -> ChatOptions(p)
+                                "保存咨询" -> SaveChat(p, r)
+                                "选择片段" -> SelectText(p, r)
+                                "本机事件导入" -> LocalImport(p)
+                                "整理待发送内容" -> ReviewContext(p)
                                 "问明路" -> Answer(p)
                                 "确认建档" -> Create(p)
                                 "事件空间" -> ListCases(p, all)
@@ -336,90 +316,8 @@ private fun Workspace.Screen() {
                                     if (r != null || p.caseId.isEmpty()) CasePage(p, r)
                                     else Note("正在读取本机事件，如已删除请返回。")
                             }
-                            if (index == 0 || p.name == "问明路") Txt("信息辅助与行动指引，不构成法律意见", 12, quiet)
+                            if (p.name == "问明路") Txt("信息辅助与行动指引，不构成法律意见", 12, quiet)
                         }
-                    }
-                }
-            }
-        }
-        if (index >= 0)
-            Row(full.background(paper).padding(vertical = 6.dp)) {
-                roots.forEachIndexed { i, s ->
-                    val on = i == index
-                    Column(
-                        Modifier.weight(1f)
-                            .semantics { selected = on }
-                            .clickable { if (!on) root(i) }
-                            .padding(vertical = 3.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            Modifier.clip(shape)
-                                .background(if (on) soft else Color.Transparent)
-                                .padding(horizontal = 14.dp, vertical = 4.dp)
-                        ) {
-                            Glyph(s, if (on) accent else quiet)
-                        }
-                        Txt(s, 12, if (on) accent else quiet, on)
-                    }
-                }
-            }
-    }
-}
-
-@Composable
-fun Workspace.HomeTop(p: Page) {
-    Box(full) {
-        Image(
-            painterResource(R.drawable.hills),
-            null,
-            full.height(140.dp).align(Alignment.TopCenter),
-            contentScale = ContentScale.FillBounds,
-        )
-        Column(full.padding(horizontal = 18.dp)) {
-            Spacer(Modifier.height(19.dp))
-            Txt("遇到什么事了？", 26, ink, true)
-            Txt("用自己的话说就好。", 15, quiet)
-            Spacer(Modifier.height(35.dp))
-            Panel(
-                paper,
-                full
-                    .shadow(4.dp, shape, ambientColor = teal, spotColor = teal)
-                    .border(1.dp, Color(0xff98c9b8), shape),
-            ) {
-                BasicTextField(
-                    p["q"],
-                    { p["q"] = it },
-                    full.heightIn(min = 64.dp).semantics { contentDescription = "输入问题" },
-                    textStyle =
-                        TextStyle(
-                            color = ink,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 29.sp,
-                        ),
-                    cursorBrush = SolidColor(accent),
-                    maxLines = 6,
-                    decorationBox = { inner ->
-                        Box {
-                            if (p["q"].isEmpty()) Txt("写下经过，或说说你最想解决的问题…", 17, quiet)
-                            inner()
-                        }
-                    },
-                )
-                Row(full, Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Link("换个示例") {
-                        val list =
-                            listOf(
-                                "我花了 3600 元办健身卡，客服说一律不退，我能怎么办？",
-                                "退租时房东扣了清洁费，怎么核对？",
-                                "上月工资迟迟没发，先留什么材料？",
-                            )
-                        p["q"] = list[(list.indexOf(p["q"]) + 1) % list.size]
-                    }
-                    Act("问明路  →", mod = Modifier.widthIn(min = 116.dp)) {
-                        if (p["q"].isBlank()) toast("请先写下你的问题")
-                        else go("问明路") { this["q"] = p["q"].trim() }
                     }
                 }
             }
